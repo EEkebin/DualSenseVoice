@@ -11,7 +11,7 @@ using System.Speech.Synthesis;
 static class Terminal {
     static int level=100, lines;
     static bool low, boost=true, dark, plain, keys;
-    static VoiceMode voiceMode=VoiceMode.Tuned;
+    static VoiceMode voiceMode=VoiceMode.Classic;
     static volatile bool end, finish;
     static string voice;
     static Stage screen;
@@ -241,6 +241,7 @@ static class Terminal {
     [STAThread] static int Main(string[] args) {
         try {
             string mode="";
+            bool voiceModeSelected=false;
             var words=new List<string>();
             for(int i=0;i<args.Length;i++) {
                 switch(args[i]) {
@@ -256,15 +257,17 @@ static class Terminal {
                         Console.WriteLine("--calibrate opens the silent resonance tuner. Press Enter for one tone or S to scan.");
                         Console.WriteLine("No arguments: the show. Space skips, S jumps to speech, Q ends.");
                         Console.WriteLine("Defaults: 100% grip level, speech boost on. Use --level 50 or --no-boost to reduce it.");
-                        Console.WriteLine("Tuned grips (330-570 Hz) by default. --classic for original formants, --pcm for filtered speech.");
+                        Console.WriteLine("Classic voice by default (--classic). Use --new for tuned grips (330-570 Hz) or --pcm for filtered speech.");
                         Console.WriteLine("--dark --plain --level 5..100 --low --voice NAME --voices --no-boost --licenses");
                         return 0;
                     case "--voices": ListVoices(); return 0;
                     case "--dark": dark=true; break;
                     case "--plain": plain=true; break;
-                    case "--classic": case "--pcm":
-                        if(voiceMode!=VoiceMode.Tuned) throw new Exception("Choose either --classic or --pcm.");
-                        voiceMode=args[i]=="--classic" ? VoiceMode.Classic : VoiceMode.Pcm;
+                    case "--new": case "--classic": case "--pcm":
+                        if(voiceModeSelected) throw new Exception("Choose just one of --new, --classic or --pcm.");
+                        voiceModeSelected=true;
+                        voiceMode=args[i]=="--new" ? VoiceMode.Tuned :
+                                  args[i]=="--pcm" ? VoiceMode.Pcm : VoiceMode.Classic;
                         break;
                     case "--low": low=true; break;
                     case "--no-boost": boost=false; break;

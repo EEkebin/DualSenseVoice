@@ -1,9 +1,9 @@
 # Run in a private scope even when invoked via Invoke-Expression.
 & {
     $ErrorActionPreference = 'Stop'
-    $version = 'v0.3.0'
+    $version = 'v0.3.1'
     $name = 'dualsense-voice-win-x64.exe'
-    $hash = 'b456ae90e5d5583dea7ae8122cefa0321f40aaf62da7b8d1a779a5afc4cffb1b'
+    $hash = '2aca4745c0817b121f57ffa256f96ef436f3dc92e0d794f784199e6825aa2bf2'
     $folder = Join-Path $env:LOCALAPPDATA "DualSenseVoice\$version"
     $app = Join-Path $folder $name
     New-Item -ItemType Directory -Force -Path $folder | Out-Null
