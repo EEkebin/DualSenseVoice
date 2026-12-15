@@ -18,14 +18,14 @@ A terminal adaptation of [Cody Collier's NoSpeaker](https://github.com/os6/nospe
 
 Use a **standard DualSense** (Sony USB ID `054c:0ce6`) and a USB data cable. Connect one controller. Bluetooth and DualSense Edge are outside this release. Use a terminal at least 80 columns by 24 rows. **Playback starts automatically at 100% grip strength with speech boost on.** Keep the controller audio device enabled. The Windows executable is unsigned.
 
-These commands download and run code. Review the [PowerShell launcher](play.ps1) or [shell launcher](play.sh) first, or [download a binary directly](https://github.com/EEkebin/DualSenseVoice/releases/tag/v0.2.1). The launchers cache the correct release and check its SHA-256 digest before running it. They never install drivers, change the default audio output or request administrator privileges.
+These commands download and run code. Review the [PowerShell launcher](play.ps1) or [shell launcher](play.sh) first, or [download a binary directly](https://github.com/EEkebin/DualSenseVoice/releases/tag/v0.3.0). The launchers cache the correct release and check its SHA-256 digest before running it. They never install drivers, change the default audio output or request administrator privileges.
 
 ### Windows 10 or 11 · x64
 
 Open PowerShell in Windows Terminal. Windows PowerShell 5.1 and PowerShell 7 can both launch the .NET Framework 4.8 app.
 
 ```powershell
-irm https://raw.githubusercontent.com/EEkebin/DualSenseVoice/v0.2.1/play.ps1 | iex
+irm https://raw.githubusercontent.com/EEkebin/DualSenseVoice/v0.3.0/play.ps1 | iex
 ```
 
 ### macOS · Apple Silicon or Intel
@@ -33,7 +33,7 @@ irm https://raw.githubusercontent.com/EEkebin/DualSenseVoice/v0.2.1/play.ps1 | i
 Run in Terminal. Uses the built-in `say` command, Core Audio and IOKit. If prompted, allow the USB accessory to connect. The binary is not Apple-notarized.
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/EEkebin/DualSenseVoice/v0.2.1/play.sh | sh
+curl -fsSL https://raw.githubusercontent.com/EEkebin/DualSenseVoice/v0.3.0/play.sh | sh
 ```
 
 ### Linux · x86-64 or ARM64 with glibc
@@ -41,12 +41,12 @@ curl -fsSL https://raw.githubusercontent.com/EEkebin/DualSenseVoice/v0.2.1/play.
 Requires `curl`, `aplay` (alsa-utils) and `espeak-ng` or `espeak`. On Debian or Ubuntu, install any missing packages with `sudo apt install curl alsa-utils espeak-ng`. Run the launcher as your normal user.
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/EEkebin/DualSenseVoice/v0.2.1/play.sh | sh
+curl -fsSL https://raw.githubusercontent.com/EEkebin/DualSenseVoice/v0.3.0/play.sh | sh
 ```
 
 The same script detects Linux and macOS. Both builds include the .NET runtime. They use the host's audio stack and standard system libraries.
 
-**Release status** · Experimental. The Windows prototype produced physical vibration on a USB DualSense. The v0.2.1 terminal builds were compiled without runtime or controller testing. The macOS and Linux backends especially need feedback. Please [open an issue](https://github.com/EEkebin/DualSenseVoice/issues) with OS, CPU, controller model and any error text.
+**Release status** · Experimental. The Windows prototype produced physical vibration on a USB DualSense. The v0.3.0 terminal builds were compiled without runtime or controller testing. The macOS and Linux backends especially need feedback. Please [open an issue](https://github.com/EEkebin/DualSenseVoice/issues) with OS, CPU, controller model and any error text.
 
 ## The show
 
@@ -66,6 +66,42 @@ The same script detects Linux and macOS. Both builds include the .NET runtime. T
 
 **Say anything** accepts up to five lines of 100 characters or 12 seconds each. Tab fills in the current suggestion. Esc, an empty Enter, or 25 seconds of inactivity ends the session. The grip actuators can still sound quiet and buzzy at full digital strength. A hard wooden surface can help it carry.
 
+## Tuned voice
+
+Speech defaults to a two-grip vocoder based on listening observations from one USB controller. The left grip carries the lower vowel resonance at 330–430 Hz and the right carries the upper one at 430–570 Hz. Both share a 450 Hz carrier. Its amplitude follows the speech envelope and a compressed version of the source pitch. The two channels stay separate in the beat as well.
+
+Try the same phrase with the default voice, `--classic` or `--pcm`. These modes change speech only. Music, calibration tones and the touch instrument keep their own frequencies. The tuned range is a starting point, not a hardware specification. Clarity and loudness can vary with grip, controller and surface.
+
+## Resonance calibrator
+
+Use `--calibrate` in an interactive 80 by 24 terminal. In a Windows source checkout, you can also open `calibrate.cmd` after building.
+
+Windows PowerShell
+
+```powershell
+& ([scriptblock]::Create((irm https://raw.githubusercontent.com/EEkebin/DualSenseVoice/v0.3.0/play.ps1))) --calibrate
+```
+
+macOS or Linux
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/EEkebin/DualSenseVoice/v0.3.0/play.sh | sh -s -- --calibrate
+```
+
+Start with the controller on a stable surface. The tuner opens silently at 400 Hz. Press **1** then **S** to scan 350–450 Hz in 10 Hz steps. Press **2** then **S** for 3500–4500 Hz in 100 Hz steps. Mark a loud tone with **M**. Press **Space** during a scan to stop on the displayed frequency, then reduce the step with **Down** and scan again. The default digital level is 100%. Use **−** to reduce it before listening if needed.
+
+| Keys | Function |
+| --- | --- |
+| Enter / Space | One 700 ms pulse / repeat for up to 10 pulses or stop |
+| Left / Right, Up / Down | Tune frequency, change step size |
+| F | Type a frequency from 80 to 6000 Hz |
+| G, − / + | Cycle both, left and right grips, adjust level |
+| A, then B | Pin A, tune another frequency and press B for three matched pairs |
+| M / Tab | Toggle a mark / recall a marked frequency, grip and level |
+| W / Q | Save marks in a new CSV in your home folder / exit and print marks |
+
+These are listening notes. Each mark records the requested tone, grip and level. There is no microphone measurement or automatic EQ. Compare adjacent tones at the same level, then repeat while holding the controller to hear what the surface contributes.
+
 ## Shortcuts and options
 
 From a local copy of the launcher, pass options after `sh play.sh` or `.\play.ps1`. The same arguments work with the release executable. Give a downloaded Unix executable permission to run using `chmod +x` first.
@@ -75,6 +111,7 @@ sh play.sh --dark
 sh play.sh --play
 sh play.sh --say --level 75
 sh play.sh "Hello from the grips"
+sh play.sh --classic "Hello from the grips"
 sh play.sh --pcm "Hello from the grips"
 ```
 
@@ -84,10 +121,12 @@ sh play.sh --pcm "Hello from the grips"
 | `--plain` | Print the parts without the full-screen visuals or typing prompt. |
 | `--play` / `--say` | Start directly at the instrument or text editor. |
 | `--sweep` / `--tones` | Play the sweep or three grip tones alone. |
+| `--calibrate` | Open the resonance calibrator. Starts silent. |
 | `--level 5..100` | Set peak digital strength. Default 100%. Lower it if you hear distortion. |
 | `--voices` / `--voice NAME` | List voices or presets, or select one. |
 | `--low` / `--no-boost` | Lower pitch or disable the default boost for quieter syllables. |
-| `--pcm` | Use the earlier filtered speech waveform instead of two-formant speech. |
+| `--classic` | Use the original NoSpeaker-style two-tone voice. |
+| `--pcm` | Use the earlier filtered speech waveform. |
 
 ## No vibration?
 
@@ -99,7 +138,9 @@ sh play.sh --pcm "Hello from the grips"
 
 ## How it works
 
-Speech is synthesized locally. Windows uses installed desktop voices in memory. macOS and Linux use a private temporary directory for the phrase and WAV, removed after synthesis. Every 10 ms the app analyzes a 25 ms speech window. It estimates pitch by autocorrelation and finds two vocal resonances in the linear prediction spectrum. Those tones restart on each pitch period. Bursts of high-frequency sound reproduce unvoiced consonants.
+Speech is synthesized locally. Windows uses installed desktop voices in memory. macOS and Linux use a private temporary directory for the phrase and WAV, removed after synthesis. Every 10 ms the app analyzes a 25 ms speech window. It estimates pitch by autocorrelation and finds two vocal resonances in the linear prediction spectrum.
+
+The tuned mode maps those resonances logarithmically into the grip bands and keeps oscillator phase continuous. A 5 ms envelope of high-frequency speech drives bursts of narrow-band noise for consonants. A shared gain preserves the balance between grips. The classic mode restarts its two tones on each pitch period and uses high-frequency bursts for unvoiced consonants.
 
 Before playback the app sends USB HID output report `0x02` to select audio haptics. During the instrument scene it reads the first contact position from USB input reports. It does not record contacts or use a microphone.
 

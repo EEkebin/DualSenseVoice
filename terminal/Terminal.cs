@@ -10,7 +10,8 @@ using System.Speech.Synthesis;
 
 static class Terminal {
     static int level=100, lines;
-    static bool low, boost=true, dark, plain, pcm, keys;
+    static bool low, boost=true, dark, plain, keys;
+    static VoiceMode voiceMode=VoiceMode.Tuned;
     static volatile bool end, finish;
     static string voice;
     static Stage screen;
@@ -22,8 +23,12 @@ static class Terminal {
     const string Turn="Your turn. Play a note.";
     const string Goodbye="Back to the game.";
     static string Clean(string s) { return new string(Array.FindAll(s.ToCharArray(), c=>!char.IsControl(c))); }
-    static Speech Voice(string text) { return new Speech(text,voice,level,low,boost,pcm); }
-    static void Send(float[] audio,CancellationToken token,Instrument live) {
+    static Speech Voice(string text) { return new Speech(text,voice,level,low,boost,voiceMode); }
+    static string VoiceLabel {
+        get { return voiceMode==VoiceMode.Tuned ? "Tuned grips 330-570 Hz" :
+                     voiceMode==VoiceMode.Classic ? "Classic formants" : "Filtered PCM"; }
+    }
+    internal static void Send(float[] audio,CancellationToken token,ILiveAudio live) {
         if(token.IsCancellationRequested) return;
 #if UNIX
         Unix.Play(audio,token,live);
@@ -137,6 +142,7 @@ static class Terminal {
             screen.Put(10,13,text.Substring(Math.Max(0,text.Length-60))+((int)(Now*2)%2==0?"_":" "),2);
             if (text.Length==0) screen.Put(12,13,"try "+idea+"    [tab]",0);
             screen.Put(6,16,notice.Length>68?notice.Substring(0,68):notice,2);
+            screen.Put(6,17,VoiceLabel,0);
             screen.Put(6,18,"line "+(lines+1)+" of 5   ·   "+(100-text.Length)+" characters left",0);
             screen.Put(6,19,"Empty Enter or Esc for credits");
             screen.Flush();
@@ -190,6 +196,7 @@ static class Terminal {
                     screen.Begin(1,"LOADING",Now,level,Help);
                     screen.Put(10,11,"$ ./dualsense-voice",2);
                     screen.Put(12,13,"preparing voices   ["+Stage.Bar(ready/4.0,28)+"]  "+ready+"/4");
+                    screen.Center(14,VoiceLabel,1);
                     screen.Center(15,"Grip level "+level+"%   /   Speech boost "+(boost?"ON":"OFF"),2);
                     screen.Center(16,"  THE GRIPS MAKE THE SOUND   /   SPEAKER CHANNELS SILENT  ",3);
                     screen.Center(19,"Rest the controller on a table. Keep USB audio enabled.",0);
@@ -245,18 +252,23 @@ static class Terminal {
                         return 0;
                     case "-h":case "--help":
                         Console.WriteLine("DualSense Voice  /  NoSpeaker for USB DualSense");
-                        Console.WriteLine("dualsense-voice [options] [text or --sweep | --tones | --play | --say]");
+                        Console.WriteLine("dualsense-voice [options] [text or --sweep | --tones | --play | --say | --calibrate]");
+                        Console.WriteLine("--calibrate opens the silent resonance tuner. Press Enter for one tone or S to scan.");
                         Console.WriteLine("No arguments: the show. Space skips, S jumps to speech, Q ends.");
                         Console.WriteLine("Defaults: 100% grip level, speech boost on. Use --level 50 or --no-boost to reduce it.");
-                        Console.WriteLine("--dark --plain --level 5..100 --low --voice NAME --voices --pcm --no-boost --licenses");
+                        Console.WriteLine("Tuned grips (330-570 Hz) by default. --classic for original formants, --pcm for filtered speech.");
+                        Console.WriteLine("--dark --plain --level 5..100 --low --voice NAME --voices --no-boost --licenses");
                         return 0;
                     case "--voices": ListVoices(); return 0;
                     case "--dark": dark=true; break;
                     case "--plain": plain=true; break;
-                    case "--pcm": pcm=true; break;
+                    case "--classic": case "--pcm":
+                        if(voiceMode!=VoiceMode.Tuned) throw new Exception("Choose either --classic or --pcm.");
+                        voiceMode=args[i]=="--classic" ? VoiceMode.Classic : VoiceMode.Pcm;
+                        break;
                     case "--low": low=true; break;
                     case "--no-boost": boost=false; break;
-                    case "--sweep":case "--tones":case "--play":case "--say":
+                    case "--sweep":case "--tones":case "--play":case "--say":case "--calibrate":
                         if(mode!="") throw new Exception("Choose a single mode.");
                         mode=args[i]; break;
                     case "--level":
@@ -283,13 +295,21 @@ static class Terminal {
             } else if (mode=="--tones") Play(2,"GRIP TONES",Sound.Notes(level));
             else if (mode=="--sweep") Play(4,"100 Hz to 4 kHz",Score.Sweep(level));
             else {
+                if(mode=="--calibrate" && (plain || !keys || Console.IsOutputRedirected))
+                    throw new Exception("Calibration requires an interactive terminal with visuals.");
                 if(!keys && mode=="--play") throw new Exception("Use an interactive terminal to play notes.");
                 if(!plain && keys && !Console.IsOutputRedirected) {
                     if(Console.WindowWidth<80 || Console.WindowHeight<24)
-                        Console.WriteLine("Resize to 80 x 24 to start, or use --plain. Ctrl+C exits.");
+                        Console.WriteLine("Resize to 80 x 24 to start. Ctrl+C exits.");
                     while(!end && (Console.WindowWidth<80 || Console.WindowHeight<24)) Thread.Sleep(150);
                     if(end) return 0;
                     screen=new Stage(dark);
+                }
+                if(mode=="--calibrate") {
+                    var tuner=new Calibration(level);
+                    try { tuner.Run(screen,()=>end); }
+                    finally { screen.Dispose(); tuner.Summary(); }
+                    return 0;
                 }
                 try { Show(mode=="--say",mode=="--play"); }
                 finally { if(screen!=null) screen.Dispose(); }

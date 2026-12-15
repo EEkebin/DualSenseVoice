@@ -2,14 +2,18 @@
 // Use peaks of the LPC spectrum instead of solving for complex roots.
 using System;
 
+enum VoiceMode { Tuned, Classic, Pcm }
+
 sealed class Speech {
     public class Frame {
         public double F0,F1,F2,Strength,Mix;
+        public double LeftHz,RightHz;
         public bool Voiced;
     }
     public float[] Audio;
     public Frame[] Frames;
     public string Text;
+    public readonly VoiceMode Mode;
     const double Tau=2*Math.PI;
     const int Win=400,Order=18;
 
@@ -86,8 +90,10 @@ sealed class Speech {
     static double Median(double a,double b,double c) {
         return Math.Max(Math.Min(a,b),Math.Min(Math.Max(a,b),c));
     }
-    public Speech(string text,string name,int level,bool low,bool boost,bool pcm) {
+    public Speech(string text,string name,int level,bool low,bool boost,VoiceMode mode) {
         Text=text;
+        Mode=mode;
+        bool pcm=mode==VoiceMode.Pcm;
         var original=Sound.Voice(text,name,100,low,pcm && boost);
         int first=0,last=original.Length/4-1;
         while(first<last && Math.Abs(original[first*4+2])<.002) first++;
@@ -107,12 +113,6 @@ sealed class Speech {
             peak=Math.Max(peak,prev.Strength);
         }
         Audio=new float[4*((int)(Score.Lead*48000)+480*Frames.Length+3840)];
-        var rng=new Random(43);
-        double phase=0,period=0,prior=0;
-        // Compress syllable levels and lift the average within each pitch cycle.
-        // Normalize the soft limiter so the loudest vowels can use the full peak.
-        double drive=boost ? 2.25 : 1.65;
-        double scale=boost ? 1.0/Math.Tanh(drive) : 1.0;
         for(int i=0;i<Frames.Length;i++) {
             Frame f=Frames[i], before=Frames[Math.Max(0,i-1)], after=Frames[Math.Min(i+1,Frames.Length-1)];
             f.F0=Median(before.F0,f.F0,after.F0);
@@ -120,6 +120,19 @@ sealed class Speech {
             f.F2=Median(before.F2,f.F2,after.F2);
             double rel=f.Strength/peak;
             f.Strength=rel<.02 ? 0 : Math.Pow(rel,boost ? .30 : 1);
+        }
+        if (mode==VoiceMode.Tuned) {
+            GripVocoder.Render(Frames,original,first,last,Audio,level,boost);
+            return;
+        }
+        var rng=new Random(43);
+        double phase=0,period=0,prior=0;
+        // Compress syllable levels and lift the average within each pitch cycle.
+        // Normalize the soft limiter so the loudest vowels can use the full peak.
+        double drive=boost ? 2.25 : 1.65;
+        double scale=boost ? 1.0/Math.Tanh(drive) : 1.0;
+        for(int i=0;i<Frames.Length;i++) {
+            Frame f=Frames[i];
             double hiss=2700+1600*rng.NextDouble();
             for(int k=0;k<480;k++) {
                 int index=i*480+k;

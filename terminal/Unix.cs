@@ -85,7 +85,7 @@ static class Unix {
         throw new Exception("Missing speech audio. Try a different voice.");
     }
 
-    public static void Play(float[] audio, CancellationToken stop, Instrument live) {
+    public static void Play(float[] audio, CancellationToken stop, ILiveAudio live) {
         if (Mac) MacPad.Play(audio,stop,live);
         else if (OperatingSystem.IsLinux()) LinuxPad.Play(audio,stop,live);
         else throw new PlatformNotSupportedException();
@@ -132,7 +132,7 @@ static class LinuxPad {
         }
     }
 
-    public static void Play(float[] audio, CancellationToken stop,Instrument live) {
+    public static void Play(float[] audio, CancellationToken stop,ILiveAudio live) {
         var device = Find();
         if (!File.Exists("/usr/bin/aplay")) throw new Exception("Install alsa-utils to provide aplay.");
         var start = new ProcessStartInfo("/usr/bin/aplay") {

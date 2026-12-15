@@ -93,12 +93,14 @@ static class Score {
             double snare=Lanes[1][pos]=='.'?0:(.55*noise+.5*Math.Sin(230*Tau*age))*Math.Exp(-age/.037);
             double hat=Lanes[2][pos]=='.'?0:.58*noise*Math.Exp(-age/.012);
             int at=i-(int)(32*Step*Rate);
-            double speech=at>=0 && at<voice.Length/4 ? voice[at*4+2]*100/level : 0;
-            double duck=at>=0 && at<voice.Length/4?.28:1;
+            bool speaking=at>=0 && at<voice.Length/4;
+            double speechL=speaking ? voice[at*4+2]*100/level : 0;
+            double speechR=speaking ? voice[at*4+3]*100/level : 0;
+            double duck=speaking ? .28 : 1;
             double edge=Math.Min(1,(64*Step-t)*20);
             double l=low+kick+.48*snare+.3*hat;
             double r=.55*low+.65*kick+snare+hat;
-            Put(a,i,edge*Math.Tanh(1.3*(l*duck+speech)),edge*Math.Tanh(1.3*(r*duck+speech)),level);
+            Put(a,i,edge*Math.Tanh(1.3*(l*duck+speechL)),edge*Math.Tanh(1.3*(r*duck+speechR)),level);
         }
         return a;
     }

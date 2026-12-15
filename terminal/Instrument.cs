@@ -2,9 +2,12 @@ using System;
 using System.Diagnostics;
 using System.Threading;
 
-// During the instrument scene only, each audio backend pulls the next chunk
-// straight from the oscillator. Input reports never go to disk.
-sealed class Instrument {
+// Called by the selected audio backend as it queues each quad chunk.
+interface ILiveAudio {
+    void Fill(float[] buffer,int at,int count);
+}
+
+sealed class Instrument : ILiveAudio {
     public static readonly string[] Names = {"G4","A4","B4","C5","E5","F5","G5","A5","B5","C6"};
     public const string Keys = "ASDFGHJKL;";
     public static readonly double[] Hz = {392,440,493.88,523.25,659.26,698.46,783.99,880,987.77,1046.5};

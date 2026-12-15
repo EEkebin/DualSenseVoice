@@ -152,7 +152,7 @@ sealed class PadAudio : IDisposable
         throw new InvalidOperationException("Connect a DualSense via USB and enable its playback device.");
     }
 
-    public void Play(float[] quad, CancellationToken cancel, bool enableHaptics = true, Instrument live = null) {
+    public void Play(float[] quad, CancellationToken cancel, bool enableHaptics = true, ILiveAudio live = null) {
         if (cancel.IsCancellationRequested) return;
         if (enableHaptics) PadHid.EnableAudio(Container);
         int written = 0;

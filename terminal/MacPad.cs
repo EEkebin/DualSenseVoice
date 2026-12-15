@@ -156,7 +156,7 @@ static unsafe class MacPad {
         return selected;
     }
 
-    public static void Play(float[] audio,CancellationToken stop,Instrument live) {
+    public static void Play(float[] audio,CancellationToken stop,ILiveAudio live) {
         uint device=Find();
         OpenPad(pad=>{
             byte[] report = new byte[48];

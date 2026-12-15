@@ -68,8 +68,11 @@ sealed class Stage : IDisposable {
         }
     }
     public void Center(int y,string s,int tone=1) { Put((80-s.Length)/2,y,s,tone); }
-    public void Begin(int part,string title,double time,int level,string hint) {
+    public void Clear() {
         Array.Clear(chars,0,chars.Length); Array.Clear(shades,0,shades.Length);
+    }
+    public void Begin(int part,string title,double time,int level,string hint) {
+        Clear();
         Center(0,new string('─',69),0);
         Center(0,"  EEkebin presents  ",2);
         for(int i=0;i<logo.Length;i++) Put(5,2+i,logo[i],2);
@@ -100,14 +103,17 @@ sealed class Stage : IDisposable {
         }
         Console.Write(b.ToString());
     }
-    public void Sweep(double t) {
-        double p=Math.Max(0,Math.Min(1,t/6));
-        string label=Math.Round(100*Math.Pow(40,p))+" Hz";
+    public void Frequency(int frequency,int row) {
+        string label=frequency+" Hz";
         for(int y=0;y<5;y++) {
             string line="";
             foreach(char c in label) line+=(c==32 ? "   " : digits["0123456789Hz".IndexOf(c)][y]);
-            Center(10+y,line,2);
+            Center(row+y,line,2);
         }
+    }
+    public void Sweep(double t) {
+        double p=Math.Max(0,Math.Min(1,t/6));
+        Frequency((int)Math.Round(100*Math.Pow(40,p)),10);
         for(int x=0;x<76;x++) {
             double v=Math.Sin(2*Math.PI*(1+22*p)*x/76-t*12);
             Put(x+2,16,"_.-~^"[(int)((1+v)*2.49)].ToString(),2);
@@ -159,6 +165,20 @@ sealed class Stage : IDisposable {
         Put(5,10,"» SPEAKING",2); Caption(speech,t,11);
         int index=(int)(t*100);
         var f=t>=0 && index<speech.Frames.Length?speech.Frames[index]:new Speech.Frame();
+        if(speech.Mode==VoiceMode.Tuned) {
+            Put(44,10,"TUNED GRIPS   /   330-570 Hz",0);
+            bool active=f.Strength>0 && f.Voiced;
+            Put(6,14,"L   "+Bar(active?(f.LeftHz-330)/100:0,44)+"   "+(active?Math.Round(f.LeftHz)+" Hz":"---"),2);
+            Put(6,15,"R   "+Bar(active?(f.RightHz-430)/140:0,44)+"   "+(active?Math.Round(f.RightHz)+" Hz":"---"),2);
+            Put(6,16,"AM  "+Bar(active?Math.Min(110,f.F0*.5)/110:0,44)+"   450 Hz carrier",1);
+            Put(6,18,new string('-',67),0);
+            if(active) {
+                Put(6+(int)Math.Round((f.LeftHz-330)*66/240),18,"L",3);
+                Put(6+(int)Math.Round((f.RightHz-330)*66/240),18,"R",3);
+            } else if(f.Strength>0) Center(18,"  CONSONANT BURST  ",3);
+            Put(5,19,"330",0); Put(38,19,"450",0); Put(71,19,"570",0);
+            return;
+        }
         double[] freq={f.F0,f.F1,f.F2},limit={260,1000,2800};
         for(int k=0;k<3;k++) {
             double hz=f.Voiced && f.Strength>0?freq[k]:0;
