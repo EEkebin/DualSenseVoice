@@ -1,0 +1,8 @@
+*.exe
+*.pdb
+*.user
+bin/
+obj/
+dist/
+.vs/
+.DS_Store

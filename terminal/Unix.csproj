@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>dualsense-voice</AssemblyName>
+    <TargetFramework>net10.0</TargetFramework>
+    <DefineConstants>$(DefineConstants);UNIX</DefineConstants>
+    <SelfContained>true</SelfContained>
+    <PublishSingleFile>true</PublishSingleFile>
+    <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
+    <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
+    <PublishTrimmed>true</PublishTrimmed>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <DebugType>none</DebugType>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../Sound.cs" />
+    <EmbeddedResource Include="../LICENSE" LogicalName="LICENSE" />
+    <EmbeddedResource Include="../notices/*.txt" LogicalName="%(Filename)%(Extension)" />
+  </ItemGroup>
+</Project>
