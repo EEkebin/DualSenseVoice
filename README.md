@@ -16,16 +16,16 @@ A terminal adaptation of [Cody Collier's NoSpeaker](https://github.com/os6/nospe
 
 ## Run it
 
-Use a **standard DualSense** (Sony USB ID `054c:0ce6`) and a USB data cable. Connect one controller. Bluetooth and DualSense Edge are outside this release. Use a terminal at least 80 columns by 24 rows. **Playback starts automatically.** Keep the controller audio device enabled. The Windows executable is unsigned.
+Use a **standard DualSense** (Sony USB ID `054c:0ce6`) and a USB data cable. Connect one controller. Bluetooth and DualSense Edge are outside this release. Use a terminal at least 80 columns by 24 rows. **Playback starts automatically at 100% grip strength with speech boost on.** Keep the controller audio device enabled. The Windows executable is unsigned.
 
-These commands download and run code. Review the [PowerShell launcher](play.ps1) or [shell launcher](play.sh) first, or [download a binary directly](https://github.com/EEkebin/DualSenseVoice/releases/tag/v0.2.0). The launchers cache the correct release and check its SHA-256 digest before running it. They never install drivers, change the default audio output or request administrator privileges.
+These commands download and run code. Review the [PowerShell launcher](play.ps1) or [shell launcher](play.sh) first, or [download a binary directly](https://github.com/EEkebin/DualSenseVoice/releases/tag/v0.2.1). The launchers cache the correct release and check its SHA-256 digest before running it. They never install drivers, change the default audio output or request administrator privileges.
 
 ### Windows 10 or 11 · x64
 
 Open PowerShell in Windows Terminal. Windows PowerShell 5.1 and PowerShell 7 can both launch the .NET Framework 4.8 app.
 
 ```powershell
-irm https://raw.githubusercontent.com/EEkebin/DualSenseVoice/v0.2.0/play.ps1 | iex
+irm https://raw.githubusercontent.com/EEkebin/DualSenseVoice/v0.2.1/play.ps1 | iex
 ```
 
 ### macOS · Apple Silicon or Intel
@@ -33,7 +33,7 @@ irm https://raw.githubusercontent.com/EEkebin/DualSenseVoice/v0.2.0/play.ps1 | i
 Run in Terminal. Uses the built-in `say` command, Core Audio and IOKit. If prompted, allow the USB accessory to connect. The binary is not Apple-notarized.
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/EEkebin/DualSenseVoice/v0.2.0/play.sh | sh
+curl -fsSL https://raw.githubusercontent.com/EEkebin/DualSenseVoice/v0.2.1/play.sh | sh
 ```
 
 ### Linux · x86-64 or ARM64 with glibc
@@ -41,12 +41,12 @@ curl -fsSL https://raw.githubusercontent.com/EEkebin/DualSenseVoice/v0.2.0/play.
 Requires `curl`, `aplay` (alsa-utils) and `espeak-ng` or `espeak`. On Debian or Ubuntu, install any missing packages with `sudo apt install curl alsa-utils espeak-ng`. Run the launcher as your normal user.
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/EEkebin/DualSenseVoice/v0.2.0/play.sh | sh
+curl -fsSL https://raw.githubusercontent.com/EEkebin/DualSenseVoice/v0.2.1/play.sh | sh
 ```
 
 The same script detects Linux and macOS. Both builds include the .NET runtime. They use the host's audio stack and standard system libraries.
 
-**Release status** · Experimental. The Windows prototype produced physical vibration on a USB DualSense. The v0.2.0 terminal builds were compiled without runtime or controller testing. The macOS and Linux backends especially need feedback. Please [open an issue](https://github.com/EEkebin/DualSenseVoice/issues) with OS, CPU, controller model and any error text.
+**Release status** · Experimental. The Windows prototype produced physical vibration on a USB DualSense. The v0.2.1 terminal builds were compiled without runtime or controller testing. The macOS and Linux backends especially need feedback. Please [open an issue](https://github.com/EEkebin/DualSenseVoice/issues) with OS, CPU, controller model and any error text.
 
 ## The show
 
@@ -64,7 +64,7 @@ The same script detects Linux and macOS. Both builds include the .NET runtime. T
 
 **Touch to play** waits up to eight seconds for the first note and gives you twelve seconds to play. You can also use the keys `A S D F G H J K L ;` from low to high. The keyboard works even when the OS blocks touch input. Bluetooth and DualSense Edge are unsupported.
 
-**Say anything** accepts up to five lines of 100 characters or 12 seconds each. Tab fills in the current suggestion. Esc, an empty Enter, or 25 seconds of inactivity ends the session. The sound is quiet and buzzy. A hard wooden surface can help it carry.
+**Say anything** accepts up to five lines of 100 characters or 12 seconds each. Tab fills in the current suggestion. Esc, an empty Enter, or 25 seconds of inactivity ends the session. The grip actuators can still sound quiet and buzzy at full digital strength. A hard wooden surface can help it carry.
 
 ## Shortcuts and options
 
@@ -84,9 +84,9 @@ sh play.sh --pcm "Hello from the grips"
 | `--plain` | Print the parts without the full-screen visuals or typing prompt. |
 | `--play` / `--say` | Start directly at the instrument or text editor. |
 | `--sweep` / `--tones` | Play the sweep or three grip tones alone. |
-| `--level 5..100` | Set peak digital strength. Default 50%. High settings may distort. |
+| `--level 5..100` | Set peak digital strength. Default 100%. Lower it if you hear distortion. |
 | `--voices` / `--voice NAME` | List voices or presets, or select one. |
-| `--low` / `--no-boost` | Lower pitch or disable the lift for quiet syllables. |
+| `--low` / `--no-boost` | Lower pitch or disable the default boost for quieter syllables. |
 | `--pcm` | Use the earlier filtered speech waveform instead of two-formant speech. |
 
 ## No vibration?

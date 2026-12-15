@@ -109,13 +109,17 @@ sealed class Speech {
         Audio=new float[4*((int)(Score.Lead*48000)+480*Frames.Length+3840)];
         var rng=new Random(43);
         double phase=0,period=0,prior=0;
+        // Compress syllable levels and lift the average within each pitch cycle.
+        // Normalize the soft limiter so the loudest vowels can use the full peak.
+        double drive=boost ? 2.25 : 1.65;
+        double scale=boost ? 1.0/Math.Tanh(drive) : 1.0;
         for(int i=0;i<Frames.Length;i++) {
             Frame f=Frames[i], before=Frames[Math.Max(0,i-1)], after=Frames[Math.Min(i+1,Frames.Length-1)];
             f.F0=Median(before.F0,f.F0,after.F0);
             f.F1=Median(before.F1,f.F1,after.F1);
             f.F2=Median(before.F2,f.F2,after.F2);
             double rel=f.Strength/peak;
-            f.Strength=rel<.02?0:Math.Pow(rel,boost?.45:1);
+            f.Strength=rel<.02 ? 0 : Math.Pow(rel,boost ? .30 : 1);
             double hiss=2700+1600*rng.NextDouble();
             for(int k=0;k<480;k++) {
                 int index=i*480+k;
@@ -128,11 +132,10 @@ sealed class Speech {
                     sample*=Math.Min(1,(1-phase)*12);
                 } else sample=.46*Math.Sin(Tau*hiss*k/48000)+.3*(rng.NextDouble()*2-1);
                 period+=1.0/48000;
-                double v=env*Math.Tanh(1.65*sample);
+                double v=env*scale*Math.Tanh(drive*sample);
                 if (pcm) {
                     int p=first+index;
                     v=p>last?0:original[4*p+2];
-
                 }
                 double ramp=Math.Min(1,Math.Min(index,480*Frames.Length-1-index)/240.0);
                 int at=4*((int)(Score.Lead*48000)+index);

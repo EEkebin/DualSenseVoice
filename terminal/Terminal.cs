@@ -9,7 +9,7 @@ using System.Speech.Synthesis;
 #endif
 
 static class Terminal {
-    static int level=50, lines;
+    static int level=100, lines;
     static bool low, boost=true, dark, plain, pcm, keys;
     static volatile bool end, finish;
     static string voice;
@@ -190,6 +190,7 @@ static class Terminal {
                     screen.Begin(1,"LOADING",Now,level,Help);
                     screen.Put(10,11,"$ ./dualsense-voice",2);
                     screen.Put(12,13,"preparing voices   ["+Stage.Bar(ready/4.0,28)+"]  "+ready+"/4");
+                    screen.Center(15,"Grip level "+level+"%   /   Speech boost "+(boost?"ON":"OFF"),2);
                     screen.Center(16,"  THE GRIPS MAKE THE SOUND   /   SPEAKER CHANNELS SILENT  ",3);
                     screen.Center(19,"Rest the controller on a table. Keep USB audio enabled.",0);
                     screen.Flush();
@@ -246,6 +247,7 @@ static class Terminal {
                         Console.WriteLine("DualSense Voice  /  NoSpeaker for USB DualSense");
                         Console.WriteLine("dualsense-voice [options] [text or --sweep | --tones | --play | --say]");
                         Console.WriteLine("No arguments: the show. Space skips, S jumps to speech, Q ends.");
+                        Console.WriteLine("Defaults: 100% grip level, speech boost on. Use --level 50 or --no-boost to reduce it.");
                         Console.WriteLine("--dark --plain --level 5..100 --low --voice NAME --voices --pcm --no-boost --licenses");
                         return 0;
                     case "--voices": ListVoices(); return 0;

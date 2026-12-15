@@ -85,7 +85,8 @@ static class Sound
                 if (i >= half)
                     energy -= (double)samples[i-half] * samples[i-half];
                 double rms = Math.Sqrt(Math.Max(0, energy) / (2 * half));
-                gain = Math.Max(gain, 0.65 / Math.Max(rms, 0.65 * max / 24.0));
+                const double targetRms = 0.85;
+                gain = Math.Max(gain, targetRms / Math.Max(rms, targetRms * max / 24.0));
             }
             double ramp = Math.Min(1, Math.Min(i, count-1-i) / 480.0);
             float s = (float)(peak * ramp * Math.Tanh(gain * samples[i]));
