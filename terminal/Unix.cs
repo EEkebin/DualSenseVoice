@@ -85,9 +85,9 @@ static class Unix {
         throw new Exception("Missing speech audio. Try a different voice.");
     }
 
-    public static void Play(float[] audio, CancellationToken stop) {
-        if (Mac) MacPad.Play(audio,stop);
-        else if (OperatingSystem.IsLinux()) LinuxPad.Play(audio,stop);
+    public static void Play(float[] audio, CancellationToken stop, Instrument live) {
+        if (Mac) MacPad.Play(audio,stop,live);
+        else if (OperatingSystem.IsLinux()) LinuxPad.Play(audio,stop,live);
         else throw new PlatformNotSupportedException();
     }
 }
@@ -113,7 +113,26 @@ static class LinuxPad {
         throw new Exception("No DualSense USB audio and hidraw pair. Check the cable and sound driver.");
     }
 
-    public static void Play(float[] audio, CancellationToken stop) {
+    [System.Runtime.InteropServices.DllImport("libc")]
+    static extern int poll(ref long descriptor,nuint count,int timeout);
+    [System.Runtime.InteropServices.DllImport("libc")]
+    static extern nint read(Microsoft.Win32.SafeHandles.SafeFileHandle fd,byte[] data,nuint size);
+    public static void Listen(Instrument instrument,CancellationToken stop) {
+        using var hid=File.OpenHandle(Find().hid,FileMode.Open,FileAccess.Read,FileShare.ReadWrite);
+        byte[] data=new byte[64];
+        while (!stop.IsCancellationRequested) {
+            // pollfd { fd, POLLIN, 0 } on little-endian x64 and arm64.
+            long descriptor=hid.DangerousGetHandle().ToInt64() | (1L<<32);
+            int ready=poll(ref descriptor,1,40);
+            if (ready<0) break;
+            if (ready==0) continue;
+            int n=(int)read(hid,data,64);
+            if (n<=0) break;
+            instrument.Report(data,n);
+        }
+    }
+
+    public static void Play(float[] audio, CancellationToken stop,Instrument live) {
         var device = Find();
         if (!File.Exists("/usr/bin/aplay")) throw new Exception("Install alsa-utils to provide aplay.");
         var start = new ProcessStartInfo("/usr/bin/aplay") {
@@ -122,12 +141,8 @@ static class LinuxPad {
         // hw: prevents ALSA plug conversions and default-device fallback.
         foreach (var arg in new[]{"-q","-D","hw:"+device.card+",0","-t","raw","-f","S16_LE","-c","4","-r","48000"})
             start.ArgumentList.Add(arg);
-        byte[] pcm = new byte[audio.Length*2];
-        for (int i=0; i<audio.Length; ++i) {
-            short sample = (short)Math.Round(audio[i]*32767);
-            pcm[2*i] = (byte)sample;
-            pcm[2*i+1] = (byte)(sample >> 8);
-        }
+        start.ArgumentList.Add("--buffer-time=60000");
+        byte[] pcm = new byte[3840];
         using var hid = File.OpenHandle(device.hid,FileMode.Open,FileAccess.Write,FileShare.ReadWrite);
         byte[] report = new byte[48];
         report[0]=2;
@@ -141,7 +156,16 @@ static class LinuxPad {
         IOException brokenPipe = null;
         try {
             using var input = proc.StandardInput;
-            input.BaseStream.Write(pcm,0,pcm.Length);
+            for (int at=0;at<audio.Length && !stop.IsCancellationRequested;at+=pcm.Length/2) {
+                int n=Math.Min(pcm.Length/2,audio.Length-at);
+                if (live!=null) live.Fill(audio,at,n);
+                for (int i=0;i<n;i++) {
+                    short sample=(short)Math.Round(audio[at+i]*32767);
+                    pcm[2*i]=(byte)sample;
+                    pcm[2*i+1]=(byte)(sample>>8);
+                }
+                input.BaseStream.Write(pcm,0,n*2);
+            }
         } catch (IOException ex) { brokenPipe = ex; }
         proc.WaitForExit();
         if (!stop.IsCancellationRequested && proc.ExitCode != 0)

@@ -1,16 +1,14 @@
-﻿$ErrorActionPreference = 'Stop'
-Set-Location -LiteralPath $PSScriptRoot
-$framework = "$env:windir\Microsoft.NET\Framework64\v4.0.30319"
-$speech = (Add-Type -AssemblyName System.Speech -PassThru | Select-Object -First 1).Assembly.Location
-if (!$speech) { $speech = [System.Speech.Synthesis.SpeechSynthesizer].Assembly.Location }
-$common = @('/nologo', '/optimize+', '/platform:x64', "/reference:$speech", 'Sound.cs', 'PadAudio.cs', 'PadHid.cs')
-if ($args -notcontains '-BuildOnly') {
-    & "$framework\csc.exe" /out:Check.exe @common Check.cs
-    if ($LASTEXITCODE) { throw 'Test build failed' }
-    & .\Check.exe @args
-    if ($LASTEXITCODE) { throw 'Tests failed' }
+# Default builds never start playback. Checks are opt-in.
+$ErrorActionPreference = 'Stop'
+& "$PSScriptRoot\terminal\build-windows.ps1"
+if ($args -contains '-Check') {
+    Push-Location $PSScriptRoot
+    try {
+        Add-Type -AssemblyName System.Speech
+        $speech = [System.Speech.Synthesis.SpeechSynthesizer].Assembly.Location
+        & "$env:windir\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /platform:x64 /out:dist\Check.exe "/reference:$speech" Sound.cs PadAudio.cs PadHid.cs terminal\Instrument.cs Check.cs
+        if ($LASTEXITCODE) { throw 'Check build failed' }
+        & .\dist\Check.exe @args
+        if ($LASTEXITCODE) { throw 'Checks failed' }
+    } finally { Pop-Location }
 }
-$wpf = "$framework\WPF"
-& "$framework\csc.exe" /target:winexe /out:DualSenseVoice.exe "/reference:$wpf\WindowsBase.dll" "/reference:$wpf\PresentationCore.dll" "/reference:$wpf\PresentationFramework.dll" "/reference:$framework\System.Xaml.dll" /resource:Window.xaml @common App.cs
-if ($LASTEXITCODE) { throw 'App build failed' }
-

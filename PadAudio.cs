@@ -152,7 +152,7 @@ sealed class PadAudio : IDisposable
         throw new InvalidOperationException("Connect a DualSense via USB and enable its playback device.");
     }
 
-    public void Play(float[] quad, CancellationToken cancel, bool enableHaptics = true) {
+    public void Play(float[] quad, CancellationToken cancel, bool enableHaptics = true, Instrument live = null) {
         if (cancel.IsCancellationRequested) return;
         if (enableHaptics) PadHid.EnableAudio(Container);
         int written = 0;
@@ -167,6 +167,7 @@ sealed class PadAudio : IDisposable
                     throw new TimeoutException("Audio stalled. Reconnect the controller.");
                 int frames = Math.Min(capacity - queued, (quad.Length - written)/4);
                 if (frames > 0) {
+                    if (live != null) live.Fill(quad,written,frames*4);
                     IntPtr dest;
                     render.GetBuffer(frames, out dest);
                     Marshal.Copy(quad, written, dest, frames*4);

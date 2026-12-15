@@ -64,7 +64,39 @@ static unsafe class MacPad {
         var prop = Property(device,key);
         return prop!=0 && CFNumberGetValue(prop,3,out int n)!=0 ? n : -1;
     }
-    static void EnableAudio() {
+    delegate void Input(nint ctx,int result,nint sender,int type,uint id,nint bytes,nint size);
+    [DllImport(IO)] static extern void IOHIDDeviceRegisterInputReportCallback(nint pad,nint bytes,nint size,Input callback,nint ctx);
+    [DllImport(IO)] static extern void IOHIDDeviceScheduleWithRunLoop(nint pad,nint loop,nint mode);
+    [DllImport(IO)] static extern void IOHIDDeviceUnscheduleFromRunLoop(nint pad,nint loop,nint mode);
+    [DllImport(CF)] static extern nint CFRunLoopGetCurrent();
+    [DllImport(CF)] static extern int CFRunLoopRunInMode(nint mode,double seconds,byte once);
+    public static void Listen(Instrument instrument,CancellationToken stop) {
+        OpenPad(pad => {
+            var mode=CFStringCreateWithCString(0,"kCFRunLoopDefaultMode",0x08000100);
+            var loop=CFRunLoopGetCurrent();
+            var buffer=Marshal.AllocHGlobal(128);
+            var report=new byte[128];
+            Input callback=(ctx,result,sender,type,id,bytes,size)=>{
+                if (result!=0 || size<37 || size>128) return;
+                Marshal.Copy(bytes,report,0,(int)size);
+                instrument.Report(report,(int)size);
+            };
+            try {
+                IOHIDDeviceRegisterInputReportCallback(pad,buffer,128,callback,0);
+                IOHIDDeviceScheduleWithRunLoop(pad,loop,mode);
+                while (!stop.IsCancellationRequested) {
+                    if (CFRunLoopRunInMode(mode,0.04,0)==1) break;
+                }
+            } finally {
+                IOHIDDeviceUnscheduleFromRunLoop(pad,loop,mode);
+                IOHIDDeviceRegisterInputReportCallback(pad,buffer,128,null,0);
+                Marshal.FreeHGlobal(buffer);
+                CFRelease(mode);
+                GC.KeepAlive(callback);
+            }
+        });
+    }
+    static void OpenPad(Action<nint> action) {
         Check(IOServiceGetMatchingServices(0,IOServiceMatching("IOHIDDevice"),out uint iterator),"HID lookup");
         nint pad=0;
         try {
@@ -83,11 +115,7 @@ static unsafe class MacPad {
             }
             if (pad==0) throw new Exception("No USB DualSense HID interface. Check the cable and app permissions.");
             Check(IOHIDDeviceOpen(pad,0),"Opening DualSense USB");
-            try {
-                byte[] report = new byte[48];
-                report[0]=2;
-                Check(IOHIDDeviceSetReport(pad,1,2,report,48),"Selecting audio haptics");
-            } finally { IOHIDDeviceClose(pad,0); }
+            try { action(pad); } finally { IOHIDDeviceClose(pad,0); }
         } finally { if (pad!=0) CFRelease(pad); IOObjectRelease(iterator); }
     }
 
@@ -128,9 +156,13 @@ static unsafe class MacPad {
         return selected;
     }
 
-    public static void Play(float[] audio,CancellationToken stop) {
+    public static void Play(float[] audio,CancellationToken stop,Instrument live) {
         uint device=Find();
-        EnableAudio();
+        OpenPad(pad=>{
+            byte[] report = new byte[48];
+            report[0]=2;
+            Check(IOHIDDeviceSetReport(pad,1,2,report,48),"Selecting audio haptics");
+        });
         int position=0, done=0;
         Output callback=(id,now,input,inputTime,output,outputTime,context)=>{
             if (output==null || output->count!=1 || output->channels!=4 ||
@@ -140,6 +172,7 @@ static unsafe class MacPad {
             }
             var target=new Span<float>(output->data,(int)output->bytes/4);
             int n=Math.Min(audio.Length-position,target.Length);
+            if (live!=null) live.Fill(audio,position,n);
             audio.AsSpan(position,n).CopyTo(target);
             target.Slice(n).Clear();
             position+=n;

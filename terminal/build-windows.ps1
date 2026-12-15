@@ -5,6 +5,7 @@ try {
     Add-Type -AssemblyName System.Speech
     $speech = [System.Speech.Synthesis.SpeechSynthesizer].Assembly.Location
     New-Item -ItemType Directory -Path ..\dist -Force | Out-Null
-    & "$framework\csc.exe" /nologo /optimize+ /platform:x64 /target:exe /out:..\dist\dualsense-voice-win-x64.exe "/reference:$speech" /resource:..\LICENSE,LICENSE Terminal.cs ..\Sound.cs ..\PadAudio.cs ..\PadHid.cs
+    & "$framework\csc.exe" /nologo /optimize+ /platform:x64 /target:exe /out:..\dist\dualsense-voice-win-x64.exe "/reference:$speech" /resource:..\LICENSE,LICENSE /resource:..\notices\NoSpeaker-LICENSE.txt,NoSpeaker-LICENSE.txt Terminal.cs Instrument.cs Score.cs Speech.cs Stage.cs ..\Sound.cs ..\PadAudio.cs ..\PadHid.cs
     if ($LASTEXITCODE) { throw 'Windows compilation failed' }
 } finally { Pop-Location }
+

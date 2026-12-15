@@ -47,6 +47,25 @@ static class PadHid {
         throw new InvalidOperationException("DualSense HID interface unavailable. Check controller utilities and reconnect USB.");
     }
 
+    public static void Listen(Instrument instrument,System.Threading.CancellationToken stop) {
+        string path;
+        using (var pad=new PadAudio()) {
+            pad.Connect();
+            path=Find(pad.Container);
+        }
+        using (var handle=CreateFile(path,0x80000000,3,IntPtr.Zero,3,0x40000000,IntPtr.Zero)) {
+            if (handle.IsInvalid) throw new Win32Exception();
+            using (var stream=new System.IO.FileStream(handle,System.IO.FileAccess.Read,1,true)) {
+                var report=new byte[64];
+                while (!stop.IsCancellationRequested) {
+                    int n=stream.ReadAsync(report,0,report.Length,stop).GetAwaiter().GetResult();
+                    if (n==0) break;
+                    instrument.Report(report,n);
+                }
+            }
+        }
+    }
+
     public static void EnableAudio(Guid container) {
         using (var handle = CreateFile(Find(container),0x40000000,3,IntPtr.Zero,3,0,IntPtr.Zero)) {
             if (handle.IsInvalid) throw new Win32Exception();

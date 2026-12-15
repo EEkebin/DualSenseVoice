@@ -2,12 +2,12 @@
 # One launcher for macOS and Linux. Never install packages or request root.
 set -eu
 umask 077
-version=v0.1.0
+version=v0.2.0
 case "$(uname -s)-$(uname -m)" in
-    Darwin-arm64) rid=osx-arm64; hash=ef598d74a1ef5360f2ee6bb823d48c36e723a67e1c73cfd031aecad46e9f2e73 ;;
-    Darwin-x86_64) rid=osx-x64; hash=b9122922c1fa1e90ae6b98dd88bf349e8d0525fc98fb6258343cdda57a5a4258 ;;
-    Linux-x86_64) rid=linux-x64; hash=0e1a6587de4c83bc17c24812f0b0db8184bc16ba675352b67f035e12a75fe698 ;;
-    Linux-aarch64|Linux-arm64) rid=linux-arm64; hash=ba412bccffcaf8d8c5861d6a8a5ac66a6dc71e204a208ae47ce450eb1581d13a ;;
+    Darwin-arm64) rid=osx-arm64; hash=f13f12e02527a485f8932809c0037b7592e552c340590c2a1e342714d85a2177 ;;
+    Darwin-x86_64) rid=osx-x64; hash=5fbb731027cfcea879319631ff6703dada477ffd6c214866b7e016b84b875f6f ;;
+    Linux-x86_64) rid=linux-x64; hash=72f5630d42d2ba91e5be7a1cdd1960f2eeaaecab4d67f843964a54a31e79382c ;;
+    Linux-aarch64|Linux-arm64) rid=linux-arm64; hash=b1114bd4f00571fd1805a12936646b2a2ae47ced6f0630ad3f8fef67c8a583c4 ;;
     *) echo "Requires macOS or glibc Linux on arm64 or x86_64." >&2; exit 1 ;;
 esac
 

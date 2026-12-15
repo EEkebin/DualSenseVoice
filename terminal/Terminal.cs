@@ -1,3 +1,4 @@
+﻿// DualSense Voice. Show adapted from NoSpeaker by Cody Collier, MIT.
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -8,198 +9,293 @@ using System.Speech.Synthesis;
 #endif
 
 static class Terminal {
-    static int level = 50;
-    static bool lower, boost = true;
-    static string phrase = "Hello. Can you hear me?";
+    static int level=50, lines;
+    static bool low, boost=true, dark, plain, pcm, keys;
+    static volatile bool end, finish;
     static string voice;
-    static string message = "Connect one DualSense by USB. Press Enter to speak.";
-    static readonly List<string> voices = new List<string>();
-    static bool interactive;
-    static volatile bool quit;
-    static volatile CancellationTokenSource current;
-
-    static void Print(string line, ConsoleColor color = ConsoleColor.Gray) {
-        if (interactive) Console.ForegroundColor = color;
-        Console.WriteLine(line);
-        if (interactive) Console.ResetColor();
-    }
-    static string Clean(string input) {
-        return new string(Array.FindAll(input.ToCharArray(), c => !char.IsControl(c)));
-    }
-    static void Draw() {
-        Console.Clear();
-        Print("  D U A L S E N S E    /    V O I C E", ConsoleColor.Cyan);
-        Print("  USB     48 kHz     GRIPS 3 + 4     FRONTS SILENT", ConsoleColor.DarkGray);
-        Print("");
-        Print("  " + phrase, ConsoleColor.White);
-        Print("");
-        Print("  Peak    [" + new string('=', level/5) + new string('-', 20-level/5) + "]  " + level + "%", ConsoleColor.Cyan);
-        Print("  Voice    " + (voice ?? "System default"));
-        Print("  Pitch    " + (lower ? "Low" : "Normal") + "     Boost  " + (boost ? "On" : "Off"));
-        Print("");
-        Print("  ENTER  Speak     E  Edit      T  Grip tones");
-        Print("  - / +  Level     V  Voice     P  Pitch");
-        Print("      B  Boost     Q  Quit      SPACE  Stop");
-        Print("");
-        Print("  " + Clean(message), ConsoleColor.Yellow);
-    }
-    static void Edit() {
-        Console.Write("\n  New phrase (blank keeps this one)\n  > ");
-        string line = Clean(Console.ReadLine() ?? "").Trim();
-        if (line.Length > 100) message = "Limit phrases to 100 characters.";
-        else if (line.Length > 0) { phrase = line; message = "Press Enter to speak."; }
-    }
-    static void ChangeVoice() {
-        if (voices.Count == 0) {
+    static Stage screen;
+    static readonly Stopwatch watch=new Stopwatch();
+    static double Now { get { return watch.Elapsed.TotalSeconds; } }
+    const string Help="space skip   ·   s say anything   ·   q end";
+    const string Greeting="Hello. I'm your controller. You're hearing the motors in my grips.";
+    const string Rap="Two grips. One beat. Feel the rhythm underneath.";
+    const string Turn="Your turn. Play a note.";
+    const string Goodbye="Back to the game.";
+    static string Clean(string s) { return new string(Array.FindAll(s.ToCharArray(), c=>!char.IsControl(c))); }
+    static Speech Voice(string text) { return new Speech(text,voice,level,low,boost,pcm); }
+    static void Send(float[] audio,CancellationToken token,Instrument live) {
+        if(token.IsCancellationRequested) return;
 #if UNIX
-            voices.AddRange(Unix.Voices());
+        Unix.Play(audio,token,live);
 #else
-            using (var synth = new SpeechSynthesizer())
-                foreach (var v in synth.GetInstalledVoices())
-                    if (v.Enabled) voices.Add(v.VoiceInfo.Name);
-#endif
-        }
-        int next = voices.IndexOf(voice) + 1;
-        voice = next < voices.Count ? voices[next] : null;
-        message = "Press Enter to speak with this voice.";
-    }
-    static void Send(float[] audio, CancellationToken stop) {
-        if (stop.IsCancellationRequested) return;
-#if UNIX
-        Unix.Play(audio, stop);
-#else
-        using (var pad = new PadAudio()) {
+        using (var pad=new PadAudio()) {
             pad.Connect();
-            pad.Play(audio, stop);
+            pad.Play(audio,token,true,live);
         }
 #endif
     }
-    // Show the actual waveform envelope. The moving marker estimates playback time.
-    static char[] Envelope(float[] audio, int width) {
-        char[] line = new char[width];
-        const string scale = " .:-=+*#%@";
-        for (int i = 0; i < width; i++) {
-            double sum = 0;
-            int a = i * (audio.Length/4) / width, b = (i+1) * (audio.Length/4) / width;
-            for (int n = a; n < b; n++) {
-                double x = Math.Max(Math.Abs(audio[n*4+2]),Math.Abs(audio[n*4+3]));
-                sum += x*x;
-            }
-            line[i] = scale[Math.Min(9, (int)(Math.Sqrt(sum/(b-a))*1200/level))];
-        }
-        return line;
-    }
-    static void Play(bool tones) {
-        if (interactive) Print(tones ? "  Left  /  right  /  both" : "  Rendering speech...", ConsoleColor.Cyan);
-        using (var source = new CancellationTokenSource()) {
-            current = source;
-            try {
-                var audio = tones ? Sound.Notes(level) : Sound.Voice(phrase,voice,level,lower,boost);
-                if (!interactive) { Send(audio, source.Token); return; }
-                var wave = Envelope(audio, Math.Max(8, Math.Min(52,Console.WindowWidth-6)));
-                var clock = Stopwatch.StartNew();
-                var task = Task.Run(() => Send(audio, source.Token));
-                try {
-                    while (!task.IsCompleted) {
-                        if (Console.KeyAvailable) {
-                            var key = Console.ReadKey(true).Key;
-                            if (key == ConsoleKey.Q) quit = true;
-                            if (quit || key == ConsoleKey.Spacebar || key == ConsoleKey.Escape) source.Cancel();
-                        }
-                        int pos = (int)Math.Min(wave.Length-1,clock.ElapsedMilliseconds*192*wave.Length/audio.Length);
-                        char old = wave[pos];
-                        wave[pos] = '|';
-                        Console.Write("\r  " + new string(wave));
-                        wave[pos] = old;
-                        Thread.Sleep(35);
-                    }
-                } finally {
-                    if (!task.IsCompleted) source.Cancel();
-                    task.GetAwaiter().GetResult();
-                }
-                message = source.IsCancellationRequested ? "Stopped." : "Done. Enter to repeat or E to change the phrase.";
-            } finally { current = null; }
-        }
-    }
-    static void Menu() {
-        while (!quit) {
-            Draw();
-            var k = Console.ReadKey(true);
-            try {
-                if (k.KeyChar == '+') { level = Math.Min(100,level+5); continue; }
-                if (k.KeyChar == '-') { level = Math.Max(5,level-5); continue; }
-                switch (k.Key) {
-                    case ConsoleKey.Enter: Play(false); break;
-                    case ConsoleKey.T: Play(true); break;
-                    case ConsoleKey.E: Edit(); break;
-                    case ConsoleKey.V: ChangeVoice(); break;
-                    case ConsoleKey.P: lower = !lower; break;
-                    case ConsoleKey.B: boost = !boost; break;
-                    case ConsoleKey.LeftArrow: case ConsoleKey.Subtract: case ConsoleKey.OemMinus:
-                        level = Math.Max(5,level-5); break;
-                    case ConsoleKey.RightArrow: case ConsoleKey.Add: case ConsoleKey.OemPlus:
-                        level = Math.Min(100,level+5); break;
-                    case ConsoleKey.Escape: case ConsoleKey.Q: quit = true; break;
-                }
-            } catch (Exception ex) { message = ex.Message; }
-        }
-        Console.ResetColor();
-        Console.WriteLine();
+    static void ListVoices() {
+#if UNIX
+        foreach(string name in Unix.Voices()) Console.WriteLine(Clean(name));
+#else
+        using(var synth=new SpeechSynthesizer())
+            foreach(var v in synth.GetInstalledVoices()) if(v.Enabled) Console.WriteLine(v.VoiceInfo.Name);
+#endif
     }
 
+    static volatile bool skipToVoice;
+    static bool Skip(int part,Instrument live) {
+        if(end || (skipToVoice && part<9)) return true;
+        while(keys && Console.KeyAvailable) {
+            var key=Console.ReadKey(true);
+            if (key.Key==ConsoleKey.Q || key.Key==ConsoleKey.Escape) { end=true; return true; }
+            if (key.Key==ConsoleKey.Spacebar) return true;
+            if (key.Key==ConsoleKey.S && part<8) { skipToVoice=true; return true; }
+            if (live!=null) live.Key(Instrument.Keys.IndexOf(char.ToUpperInvariant(key.KeyChar)));
+        }
+        return false;
+    }
+
+    static void DrawInstrument(Instrument live,double remaining) {
+        int touch=live.Contact, note=touch<0?-1:(touch&4095)/192;
+        screen.Put(3,10,"+"+new string('-',36)+"+");
+        for(int y=11;y<19;y++) screen.Put(3,y,"|"+new string(' ',36)+"|");
+        screen.Put(3,19,"+"+new string('-',36)+"+");
+        for(int i=0;i<10;i+=3) screen.Put(5+i*34/10,18,Instrument.Names[i],0);
+        if (touch>=0) screen.Put(4+35*(touch&4095)/1920,11+7*(touch>>12)/1080,"@",3);
+        screen.Put(44,10,"TOUCH TO PLAY",2);
+        screen.Put(44,12,live.Hint);
+        screen.Put(44,13,"Move up for vibrato");
+        screen.Put(44,15,"A S D F G H J K L ;",2);
+        if(note>=0) screen.Put(44,17,Instrument.Names[note]+"   "+Math.Round(Instrument.Hz[note])+" Hz",2);
+        screen.Put(44,19,(remaining>12?"Waiting for input":"Playing")+"    "+Math.Ceiling(remaining>12?remaining-12:remaining)+"s");
+    }
+
+    static void Play(int part,string title,float[] audio,Speech speech=null,Instrument live=null) {
+        if (end || (skipToVoice && part<9)) return;
+        if (screen==null) Console.WriteLine("{0:00}   {1}   {2}",part,title,speech==null?"":speech.Text);
+        using (var stop=new CancellationTokenSource()) {
+            Task listener=live==null?null:Task.Run(()=>live.Listen(stop.Token));
+            var task=Task.Run(()=>Send(audio,stop.Token,live));
+            double start=Now, first=-1;
+            try {
+                while (!task.IsCompleted) {
+                    double elapsed=Now-start,t=elapsed-Score.Lead;
+                    if (Skip(part,live)) break;
+                    if (live!=null) {
+                        if(first<0 && live.Contact>=0) first=elapsed;
+                        if(elapsed>(first<0?8:first+12)) break;
+                    }
+                    if(screen!=null) {
+                        string name=part==6 && t>=Score.Step*32?"RAP":title;
+                        screen.Begin(part,name,Now,level,part==8?"space skip   ·   q end":Help);
+                        switch(part) {
+                            case 2:
+                                string[] art={",d88b.d88b,","88888888888","Y8888888Y","Y888Y","Y"};
+                                for(int i=0;i<art.Length;i++) screen.Center(11+i,art[i],Score.Pulse(t)>.12?2:0);
+                                screen.Center(19,"waking up the grips",0); break;
+                            case 4: screen.Sweep(t); break;
+                            case 5: screen.Melody(t); break;
+                            case 6: screen.Beat(t,speech); break;
+                            case 8: DrawInstrument(live,first<0?20-elapsed:first+12-elapsed); break;
+                            case 10: Credits(); break;
+                            default:
+                                if(speech!=null) screen.Talk(speech,t);
+                                if(part==7) screen.Center(19,"Slide a finger on the controller touchpad when prompted.",0);
+                                break;
+                        }
+                        int at=Math.Min(audio.Length-4,Math.Max(0,(int)(elapsed*48000)*4));
+                        double peak=0;
+                        for(int i=at;i<Math.Min(audio.Length,at+3840);i+=4)
+                            peak=Math.Max(peak,Math.Max(Math.Abs(audio[i+2]),Math.Abs(audio[i+3])));
+                        screen.Put(40,21,Stage.Bar(peak,13));
+                        screen.Flush();
+                    }
+                    Thread.Sleep(32);
+                }
+            } finally {
+                stop.Cancel();
+                if (listener!=null) listener.Wait(250);
+                task.GetAwaiter().GetResult();
+            }
+        }
+    }
+
+    static void SayAnything() {
+        if(screen==null) return;
+        string[] ideas={"Can you hear me?","I live in your controller.","Please stop dropping me.","One more game?","Look, no speaker."};
+        string text="",notice="";
+        double changed=Now;
+        while(!end && Now-changed<25 && lines<5) {
+            string idea=ideas[(int)(Now/3)%ideas.Length];
+            screen.Begin(9,"SAY ANYTHING",Now,level,"tab suggestion   ·   enter speak   ·   esc credits");
+            screen.Put(6,10,"» SAY ANYTHING",2);
+            screen.Put(6,11,"Type a line and press Enter. The grips will say it.");
+            string border="+"+new string('-',66)+"+";
+            screen.Put(6,12,border); screen.Put(6,14,border);
+            screen.Put(6,13,"| > "); screen.Put(73,13,"|");
+            screen.Put(10,13,text.Substring(Math.Max(0,text.Length-60))+((int)(Now*2)%2==0?"_":" "),2);
+            if (text.Length==0) screen.Put(12,13,"try "+idea+"    [tab]",0);
+            screen.Put(6,16,notice.Length>68?notice.Substring(0,68):notice,2);
+            screen.Put(6,18,"line "+(lines+1)+" of 5   ·   "+(100-text.Length)+" characters left",0);
+            screen.Put(6,19,"Empty Enter or Esc for credits");
+            screen.Flush();
+            if(!Console.KeyAvailable) { Thread.Sleep(32); continue; }
+            var k=Console.ReadKey(true);
+            changed=Now; notice="";
+            if(k.Key==ConsoleKey.Escape) return;
+            if(k.Key==ConsoleKey.Backspace) {
+                if(text.Length>0) text=text.Remove(text.Length-1);
+            } else if(k.Key==ConsoleKey.Tab) text=idea;
+            else if(k.Key==ConsoleKey.Enter) {
+                if(text.Trim().Length==0) return;
+                screen.Put(6,16,"Preparing the voice...".PadRight(68),2);
+                screen.Flush();
+                try {
+                    var speech=Voice(text.Trim());
+                    Play(9,"SAY ANYTHING",speech.Audio,speech);
+                    lines++; text="";
+                } catch(Exception ex) { notice=Clean(ex.Message); }
+                changed=Now;
+            } else if(!char.IsControl(k.KeyChar) && text.Length<100) text+=k.KeyChar;
+        }
+    }
+
+    static void Credits() {
+        screen.Center(10,"C R E D I T S",2);
+        screen.Center(12,"Original NoSpeaker   ...................   Cody Collier");
+        screen.Center(13,"DualSense Voice      ........................   EEkebin");
+        screen.Center(14,"Speaker channels used  .........................   zero");
+        screen.Center(16,"github.com/EEkebin/DualSenseVoice",2);
+        screen.Center(19,"Thanks for listening.",0);
+    }
+    static void Show(bool sayOnly,bool playOnly) {
+        if(sayOnly && screen==null) throw new Exception("--say needs an interactive terminal.");
+        if(!sayOnly && !playOnly) {
+            string[] phrases={Greeting,Rap,Turn,Goodbye};
+            Speech[] speech=new Speech[4];
+            int ready=0;
+            var prepare=Task.Run(delegate {
+                for(int i=0;i<4 && !end && !skipToVoice;i++) {
+                    speech[i]=Voice(phrases[i]);
+                    Interlocked.Increment(ref ready);
+                }
+            });
+            double intro=Now;
+            bool fast=false;
+            if (screen==null) Console.WriteLine("DualSense Voice   /   USB haptics   /   space skips, q exits");
+            while(!prepare.IsCompleted || (!fast && Now-intro<3.5)) {
+                if(Skip(1,null)) fast=true;
+                if(screen!=null) {
+                    screen.Begin(1,"LOADING",Now,level,Help);
+                    screen.Put(10,11,"$ ./dualsense-voice",2);
+                    screen.Put(12,13,"preparing voices   ["+Stage.Bar(ready/4.0,28)+"]  "+ready+"/4");
+                    screen.Center(16,"  THE GRIPS MAKE THE SOUND   /   SPEAKER CHANNELS SILENT  ",3);
+                    screen.Center(19,"Rest the controller on a table. Keep USB audio enabled.",0);
+                    screen.Flush();
+                }
+                Thread.Sleep(35);
+            }
+            prepare.GetAwaiter().GetResult();
+            if(!end && !skipToVoice) Play(2,"WAKING UP",Score.Heart(level));
+            if(!end && !skipToVoice) Play(3,"FIRST WORDS",speech[0].Audio,speech[0]);
+            if(!end && !skipToVoice) Play(4,"SWEEP",Score.Sweep(level));
+            if(!end && !skipToVoice) Play(5,"MELODY",Score.Tune(level));
+            if(!end && !skipToVoice) Play(6,"BEAT",Score.Groove(level,speech[1].Audio),speech[1]);
+            if(!end && !skipToVoice) Play(7,"YOUR TURN",speech[2].Audio,speech[2]);
+            goodbye=speech[3];
+        }
+        if(!sayOnly && !end && !skipToVoice && keys) {
+            if (screen==null) Console.WriteLine("Slide on the DualSense touchpad or use A S D F G H J K L ;");
+            Play(8,"TOUCH TO PLAY",new float[21*192000],null,new Instrument(level));
+        }
+        if(!playOnly && !end) SayAnything();
+        if(finish || playOnly) return;
+        if (!end) {
+            var bye=goodbye??Voice(Goodbye);
+            Play(10,"OUTRO",bye.Audio,bye);
+            if(!end) Play(10,"OUTRO",Score.Tune(level,true));
+        }
+        if(screen!=null && !finish) {
+            screen.Begin(10,"CREDITS",Now,level,"any key to exit");
+            Credits(); screen.Flush();
+            double done=Now;
+            while(!finish && !Console.KeyAvailable && Now-done<10) Thread.Sleep(35);
+            if(Console.KeyAvailable) Console.ReadKey(true);
+        }
+    }
+    static Speech goodbye;
+    static void Interrupt(object sender,ConsoleCancelEventArgs e) {
+        e.Cancel=true;
+        if(end) finish=true;
+        end=true;
+    }
     [STAThread] static int Main(string[] args) {
         try {
-            bool tones = false;
-            var words = new List<string>();
-            for (int i=0; i<args.Length; i++) {
-                switch (args[i]) {
+            string mode="";
+            var words=new List<string>();
+            for(int i=0;i<args.Length;i++) {
+                switch(args[i]) {
                     case "--licenses":
-                        var assembly = typeof(Terminal).Assembly;
-                        foreach (string name in assembly.GetManifestResourceNames()) {
-                            using (var file = new System.IO.StreamReader(assembly.GetManifestResourceStream(name)))
-                                Print(file.ReadToEnd());
-                        }
+                        var assembly=typeof(Terminal).Assembly;
+                        foreach(string name in assembly.GetManifestResourceNames())
+                            using(var file=new System.IO.StreamReader(assembly.GetManifestResourceStream(name)))
+                                Console.WriteLine(file.ReadToEnd());
                         return 0;
-                    case "-h": case "--help":
-                        Print("dualsense-voice [--level 5..100] [--low] [--no-boost] [--voice NAME] [--tones | TEXT]");
-                        Print("Without TEXT or --tones, opens the interactive terminal. USB DualSense required.");
-                        Print("Use --licenses for license notices.");
+                    case "-h":case "--help":
+                        Console.WriteLine("DualSense Voice  /  NoSpeaker for USB DualSense");
+                        Console.WriteLine("dualsense-voice [options] [text or --sweep | --tones | --play | --say]");
+                        Console.WriteLine("No arguments: the show. Space skips, S jumps to speech, Q ends.");
+                        Console.WriteLine("--dark --plain --level 5..100 --low --voice NAME --voices --pcm --no-boost --licenses");
                         return 0;
-                    case "--tones": tones = true; break;
-                    case "--low": lower = true; break;
-                    case "--no-boost": boost = false; break;
-                    case "--voice":
-                        if (++i >= args.Length) throw new ArgumentException("Supply a voice name.");
-                        voice = Clean(args[i]); break;
+                    case "--voices": ListVoices(); return 0;
+                    case "--dark": dark=true; break;
+                    case "--plain": plain=true; break;
+                    case "--pcm": pcm=true; break;
+                    case "--low": low=true; break;
+                    case "--no-boost": boost=false; break;
+                    case "--sweep":case "--tones":case "--play":case "--say":
+                        if(mode!="") throw new Exception("Choose a single mode.");
+                        mode=args[i]; break;
                     case "--level":
-                        if (++i >= args.Length || !int.TryParse(args[i],out level) || level < 5 || level > 100)
-                            throw new ArgumentException("Use --level 5 through 100.");
+                        if(++i>=args.Length || !int.TryParse(args[i],out level) || level<5 || level>100)
+                            throw new Exception("Use --level 5 through 100.");
                         break;
-                    case "--": while (++i < args.Length) words.Add(args[i]); break;
+                    case "--voice":
+                        if(++i>=args.Length) throw new Exception("Supply a voice name.");
+                        voice=Clean(args[i]); break;
+                    case "--": while(++i<args.Length) words.Add(args[i]); break;
                     default:
-                        if (args[i].StartsWith("--")) throw new ArgumentException("Unknown option. See --help.");
+                        if(args[i].StartsWith("--")) throw new Exception("Unknown option. See --help.");
                         words.Add(args[i]); break;
                 }
             }
-            if (words.Count > 0) {
-                phrase = Clean(string.Join(" ", words)).Trim();
-                if (tones || phrase.Length < 1 || phrase.Length > 100)
-                    throw new ArgumentException("Supply either --tones or 1 to 100 characters of speech.");
+            keys=!Console.IsInputRedirected;
+            Console.CancelKeyPress+=Interrupt;
+            watch.Start();
+            if(words.Count>0) {
+                string phrase=Clean(string.Join(" ",words)).Trim();
+                if(mode!="" || phrase.Length==0 || phrase.Length>100) throw new Exception("Supply just one phrase of 1-100 characters.");
+                var speech=Voice(phrase);
+                Play(9,"SPEAKING",speech.Audio,speech);
+            } else if (mode=="--tones") Play(2,"GRIP TONES",Sound.Notes(level));
+            else if (mode=="--sweep") Play(4,"100 Hz to 4 kHz",Score.Sweep(level));
+            else {
+                if(!keys && mode=="--play") throw new Exception("Use an interactive terminal to play notes.");
+                if(!plain && keys && !Console.IsOutputRedirected) {
+                    if(Console.WindowWidth<80 || Console.WindowHeight<24)
+                        Console.WriteLine("Resize to 80 x 24 to start, or use --plain. Ctrl+C exits.");
+                    while(!end && (Console.WindowWidth<80 || Console.WindowHeight<24)) Thread.Sleep(150);
+                    if(end) return 0;
+                    screen=new Stage(dark);
+                }
+                try { Show(mode=="--say",mode=="--play"); }
+                finally { if(screen!=null) screen.Dispose(); }
+                Console.WriteLine("DualSense Voice  /  {0:0}s  /  {1} typed lines  /  0 speaker channels",Now,lines);
+                Console.WriteLine("EEkebin/DualSenseVoice   +   os6/nospeaker");
             }
-            interactive = !tones && words.Count == 0;
-            Console.CancelKeyPress += delegate(object sender, ConsoleCancelEventArgs e) {
-                var active = current;
-                if (active == null) return;
-                e.Cancel = true;
-                quit = true;
-                try { active.Cancel(); } catch (ObjectDisposedException) {}
-            };
-            if (!interactive) Play(tones);
-            else if (Console.IsInputRedirected || Console.IsOutputRedirected)
-                throw new Exception("Use an interactive terminal or supply a phrase.");
-            else Menu();
             return 0;
-        } catch (Exception ex) { Console.Error.WriteLine(Clean(ex.Message)); return 1; }
+        } catch(Exception ex) { Console.Error.WriteLine(Clean(ex.Message)); return 1; }
     }
 }
 

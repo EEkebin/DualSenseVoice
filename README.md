@@ -1,48 +1,39 @@
 ﻿# DualSense Voice
 
-Make a PlayStation 5 controller talk through the **two haptic actuators in its grips**. Type a phrase, choose a voice and press Enter. The built-in speaker channels get silence.
-
-Inspired by [NoSpeaker](https://github.com/os6/nospeaker). This experiment uses the DualSense as a four-channel USB audio device. Expect a quiet, buzzy voice. A hollow wooden desk can help the sound carry.
-
-```text
-  D U A L S E N S E    /    V O I C E
-  USB     48 kHz     GRIPS 3 + 4     FRONTS SILENT
-
-  Hello. Can you hear me?
-
-  Peak    [==========----------]  50%
-  Voice    System default
-  Pitch    Normal     Boost  On
-
-  ENTER  Speak     E  Edit      T  Grip tones
-  - / +  Level     V  Voice     P  Pitch
-      B  Boost     Q  Quit      SPACE  Stop
-
-  Connect one DualSense by USB. Press Enter to speak.
 ```
+    _   __ ____      _____  ____   ______ ___     __ __  ______ ____
+   / | / // __ \    / ___/ / __ \ / ____//   |   / //_/ / ____// __ \
+  /  |/ // / / /    \__ \ / /_/ // __/  / /| |  / ,<   / __/  / /_/ /
+ / /|  // /_/ /    ___/ // ____// /___ / ___ | / /| | / /___ / _, _/
+/_/ |_/ \____/    /____//_/    /_____//_/  |_|/_/ |_|/_____//_/ |_|
+
+haptic voice synthesis  ────────────────────────────  DualSense Voice
+```
+
+**Hear your controller sing, play its touchpad, then type something for it to say.** The two actuators in the grips make the sound. Both speaker channels get silence.
+
+A terminal adaptation of [Cody Collier's NoSpeaker](https://github.com/os6/nospeaker) for the USB DualSense. The Windows, macOS and Linux editions share the same show and synthesizer.
 
 ## Run it
 
-Use a **standard DualSense** (Sony USB ID `054c:0ce6`) and a USB data cable. Connect one controller. Bluetooth and DualSense Edge are outside this release. The menu waits for a key before sending any audio.
+Use a **standard DualSense** (Sony USB ID `054c:0ce6`) and a USB data cable. Connect one controller. Bluetooth and DualSense Edge are outside this release. Use a terminal at least 80 columns by 24 rows. **Playback starts automatically.** Keep the controller audio device enabled. The Windows executable is unsigned.
 
-These commands download and run code. Review the [PowerShell launcher](play.ps1) or [shell launcher](play.sh) first, or [download a binary directly](https://github.com/EEkebin/DualSenseVoice/releases/tag/v0.1.0). The launchers cache the correct release and check its SHA-256 digest before running it. They never install drivers, change the default audio output or request administrator privileges.
+These commands download and run code. Review the [PowerShell launcher](play.ps1) or [shell launcher](play.sh) first, or [download a binary directly](https://github.com/EEkebin/DualSenseVoice/releases/tag/v0.2.0). The launchers cache the correct release and check its SHA-256 digest before running it. They never install drivers, change the default audio output or request administrator privileges.
 
 ### Windows 10 or 11 · x64
 
 Open PowerShell in Windows Terminal. Windows PowerShell 5.1 and PowerShell 7 can both launch the .NET Framework 4.8 app.
 
 ```powershell
-irm https://raw.githubusercontent.com/EEkebin/DualSenseVoice/v0.1.0/play.ps1 | iex
+irm https://raw.githubusercontent.com/EEkebin/DualSenseVoice/v0.2.0/play.ps1 | iex
 ```
-
-Prefer buttons? Download [DualSenseVoice.exe](https://github.com/EEkebin/DualSenseVoice/releases/download/v0.1.0/DualSenseVoice.exe) for the Windows desktop interface. Both versions use installed Windows desktop speech voices. The binaries are unsigned.
 
 ### macOS · Apple Silicon or Intel
 
 Run in Terminal. Uses the built-in `say` command, Core Audio and IOKit. If prompted, allow the USB accessory to connect. The binary is not Apple-notarized.
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/EEkebin/DualSenseVoice/v0.1.0/play.sh | sh
+curl -fsSL https://raw.githubusercontent.com/EEkebin/DualSenseVoice/v0.2.0/play.sh | sh
 ```
 
 ### Linux · x86-64 or ARM64 with glibc
@@ -50,31 +41,53 @@ curl -fsSL https://raw.githubusercontent.com/EEkebin/DualSenseVoice/v0.1.0/play.
 Requires `curl`, `aplay` (alsa-utils) and `espeak-ng` or `espeak`. On Debian or Ubuntu, install any missing packages with `sudo apt install curl alsa-utils espeak-ng`. Run the launcher as your normal user.
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/EEkebin/DualSenseVoice/v0.1.0/play.sh | sh
+curl -fsSL https://raw.githubusercontent.com/EEkebin/DualSenseVoice/v0.2.0/play.sh | sh
 ```
 
 The same script detects Linux and macOS. Both builds include the .NET runtime. They use the host's audio stack and standard system libraries.
 
-**Release status** · Experimental. The Windows prototype produced physical vibration on a USB DualSense. The v0.1.0 terminal builds were compiled without runtime or controller testing. The macOS and Linux backends especially need feedback. Please [open an issue](https://github.com/EEkebin/DualSenseVoice/issues) with OS, CPU, controller model and any error text.
+**Release status** · Experimental. The Windows prototype produced physical vibration on a USB DualSense. The v0.2.0 terminal builds were compiled without runtime or controller testing. The macOS and Linux backends especially need feedback. Please [open an issue](https://github.com/EEkebin/DualSenseVoice/issues) with OS, CPU, controller model and any error text.
 
-## Using the terminal
+## The show
 
-Press **T** for three notes, left grip, right grip, then both. Press **E** to edit the phrase and **Enter** to save it. Press **Enter** again to speak. During playback the meter shows the generated signal with an estimated playhead. **Space** stops playback. **Q** exits.
+| Part | What happens |
+| --- | --- |
+| 01–03 | A heartbeat moves across the grips, then the controller introduces itself. |
+| 04 | A rising tone sweeps from 100 Hz to 4 kHz. Listen for changes in resonance. |
+| 05 | Follow the notes on a scrolling piano roll. The melody is transposed down an octave for the grips. |
+| 06 | A 92 BPM drum sequencer brings in kick, snare, hats, bass and a spoken line. |
+| 07–08 | Slide on the DualSense touchpad to play notes. Move up for more vibrato. |
+| 09 | Type a phrase, press Enter and watch the speech meters as the grips speak. |
+| 10 | A closing arpeggio and credits. |
 
-**V** cycles the available voices or Linux presets. **P** lowers pitch. **B** toggles compression for quieter syllables. **+** and **−** adjust the peak digital signal from 5% to 100%. Begin at the default 50%. A higher setting can add distortion. Each phrase is limited to 100 characters and 12 seconds.
+**Space** skips the current part. **S** jumps to speech during parts 1–7. **Q** goes to the end outside the text editor.
 
-### One phrase from the command line
+**Touch to play** waits up to eight seconds for the first note and gives you twelve seconds to play. You can also use the keys `A S D F G H J K L ;` from low to high. The keyboard works even when the OS blocks touch input. Bluetooth and DualSense Edge are unsupported.
 
-When using a downloaded binary, use its full path or rename it to `dualsense-voice` and put it on your PATH. On Linux and macOS, make it executable with `chmod +x` first.
+**Say anything** accepts up to five lines of 100 characters or 12 seconds each. Tab fills in the current suggestion. Esc, an empty Enter, or 25 seconds of inactivity ends the session. The sound is quiet and buzzy. A hard wooden surface can help it carry.
+
+## Shortcuts and options
+
+From a local copy of the launcher, pass options after `sh play.sh` or `.\play.ps1`. The same arguments work with the release executable. Give a downloaded Unix executable permission to run using `chmod +x` first.
 
 ```sh
-dualsense-voice "Hello from the left and right grips"
-dualsense-voice --low --level 65 "Can you hear me?"
-dualsense-voice --tones
-dualsense-voice --help
+sh play.sh --dark
+sh play.sh --play
+sh play.sh --say --level 75
+sh play.sh "Hello from the grips"
+sh play.sh --pcm "Hello from the grips"
 ```
 
-Use `--voice NAME` for an installed voice or eSpeak voice code and `--no-boost` to skip compression. Local copies of the launchers also forward arguments, for example `sh play.sh --level 60 "Hello"` or `.\play.ps1 --tones`.
+| Option | Action |
+| --- | --- |
+| `--dark` | White on black. Default is black on warm white. |
+| `--plain` | Print the parts without the full-screen visuals or typing prompt. |
+| `--play` / `--say` | Start directly at the instrument or text editor. |
+| `--sweep` / `--tones` | Play the sweep or three grip tones alone. |
+| `--level 5..100` | Set peak digital strength. Default 50%. High settings may distort. |
+| `--voices` / `--voice NAME` | List voices or presets, or select one. |
+| `--low` / `--no-boost` | Lower pitch or disable the lift for quiet syllables. |
+| `--pcm` | Use the earlier filtered speech waveform instead of two-formant speech. |
 
 ## No vibration?
 
@@ -86,7 +99,9 @@ Use `--voice NAME` for an installed voice or eSpeak voice code and `--no-boost` 
 
 ## How it works
 
-Speech synthesis stays local. Windows renders PCM in memory. macOS and Linux use a private temporary directory for the phrase and WAV, removed after synthesis. The app resamples the voice, filters it, adjusts gain over a 40 ms window and soft-limits the result. Before playback it sends USB HID output report `0x02` with rumble emulation cleared to select audio haptics.
+Speech is synthesized locally. Windows uses installed desktop voices in memory. macOS and Linux use a private temporary directory for the phrase and WAV, removed after synthesis. Every 10 ms the app analyzes a 25 ms speech window. It estimates pitch by autocorrelation and finds two vocal resonances in the linear prediction spectrum. Those tones restart on each pitch period. Bursts of high-frequency sound reproduce unvoiced consonants.
+
+Before playback the app sends USB HID output report `0x02` to select audio haptics. During the instrument scene it reads the first contact position from USB input reports. It does not record contacts or use a microphone.
 
 | USB channel | Samples sent |
 | --- | --- |
@@ -94,27 +109,24 @@ Speech synthesis stays local. Windows renders PCM in memory. macOS and Linux use
 | 3 | Left grip |
 | 4 | Right grip |
 
-No microphone or loopback capture. No fallback to the system speakers. System audio effects can still change routing downstream. See the [SDL DualSense driver](https://github.com/libsdl-org/SDL/blob/main/src/joystick/hidapi/SDL_hidapi_ps5.c) for the mode flags and [DualSense haptics](https://github.com/sendement/dualsense-haptics) for background on USB channel mapping.
+No fallback to the system speakers. System audio effects can still change routing downstream. See the [SDL DualSense driver](https://github.com/libsdl-org/SDL/blob/main/src/joystick/hidapi/SDL_hidapi_ps5.c) for the mode flags and [DualSense haptics](https://github.com/sendement/dualsense-haptics) for background on USB channel mapping.
 
 ## Build from source
 
-From the repository root on Windows with Windows PowerShell 5.1 and .NET Framework 4.8:
+From the repository root in Windows PowerShell 5.1 with .NET Framework 4.8, run `.\build.ps1`. The terminal executable is written to `dist\dualsense-voice-win-x64.exe`. Optional `-Check` runs the basic waveform checks. Adding `--usb` to `-Check` also sends 100 ms of silence.
 
-```powershell
-.\terminal\build-windows.ps1
-.\build.ps1 -BuildOnly
-```
-
-The first command builds `dist\dualsense-voice-win-x64.exe`. The second builds `DualSenseVoice.exe`, the optional GUI. Omitting `-BuildOnly` also runs the existing Windows signal checks. The optional `--usb` check opens the device and sends silence.
-
-On a machine with a .NET 10 or newer SDK, publish a self-contained Unix binary. Replace `linux-x64` with `linux-arm64`, `osx-arm64` or `osx-x64` as needed.
+With a .NET 10 or newer SDK, publish a self-contained Unix binary. Replace `linux-x64` with `linux-arm64`, `osx-arm64` or `osx-x64` as needed.
 
 ```sh
 dotnet publish terminal/Unix.csproj -c Release -r linux-x64 -o dist/linux-x64
 ```
 
-The launchers always use pinned release assets. Run the local build directly when developing.
+The launchers use pinned release assets. Run the local build directly when developing.
 
-## License
+## Credits and license
 
-[MIT](LICENSE) © 2026 EEkebin. Self-contained releases include the [.NET license](notices/dotnet-LICENSE.txt) and [third-party notices](notices/dotnet-NOTICES.txt). Run the terminal binary with `--licenses` to read the embedded notices.
+DualSense Voice is [MIT licensed](LICENSE) © 2026 EEkebin.
+
+The show, terminal artwork, melody, rhythm patterns and speech algorithms are adapted from [NoSpeaker](https://github.com/os6/nospeaker/blob/390da3e7cc395727fb02870267dc661ba08bd0f3/nospeaker.swift) © 2026 Cody Collier, [MIT](notices/NoSpeaker-LICENSE.txt). This is an independent port.
+
+Self-contained releases include the [.NET license](notices/dotnet-LICENSE.txt) and [third-party notices](notices/dotnet-NOTICES.txt). Use `--licenses` to read embedded notices.
